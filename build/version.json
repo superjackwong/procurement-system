@@ -1,0 +1,8 @@
+{
+  "name": "采购录入管理系统",
+  "productName": "ProcureSystem",
+  "version": "20261208",
+  "buildDate": "2026-12-08",
+  "description": "在线采购录入、五环节审批、采购处理与项目统计",
+  "port": 8888
+}

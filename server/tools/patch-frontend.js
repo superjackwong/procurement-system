@@ -13,6 +13,9 @@ let html = fs.readFileSync(SRC, 'utf8');
 const failed = [];
 let applied = 0;
 
+/* 版本号统一来自 build/version.json，发版只改一处 */
+const VERSION = require(path.join(ROOT, 'build', 'version.json')).version;
+
 function rep(name, oldStr, newStr) {
   const n = html.split(oldStr).length - 1;
   if (n !== 1) { failed.push(name + '（命中 ' + n + ' 次）'); return; }
@@ -670,7 +673,7 @@ rep('存储说明', `<div class="mini-note">所有演示数据保存在浏览器
 `<div class="mini-note">正式版：业务数据保存在服务端数据库（SQLite），多人可同时访问，刷新或换电脑登录数据一致。</div>`);
 
 rep('侧栏版本', `<div class="sidebar-foot">原型版本 <b>v5.0 Demo</b><br>数据保存在浏览器本地</div>`,
-`<div class="sidebar-foot">正式版 <b>v1.0</b><br>数据保存在服务端数据库</div>`);
+`<div class="sidebar-foot">正式版 <b>v${VERSION}</b><br>数据保存在服务端数据库</div>`);
 
 rep('重置按钮1', `<div class="head-actions"><button class="btn" onclick="resetDemo()">重置演示数据</button></div>`,
 `<div class="head-actions"><button class="btn" onclick="resetDemo()">刷新服务器数据</button></div>`);

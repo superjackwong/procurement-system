@@ -6,8 +6,13 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 
-const DATA_DIR = path.join(__dirname, 'data');
+/* 数据目录可通过 PROCURE_DB 指向任意位置（单文件 exe 版会指向 %LOCALAPPDATA%） */
+const DATA_DIR = process.env.PROCURE_DB
+  ? path.dirname(process.env.PROCURE_DB)
+  : path.join(__dirname, 'data');
 const DB_FILE = process.env.PROCURE_DB || path.join(DATA_DIR, 'procure.db');
+/* 种子数据位置：可用 PROCURE_SEED 覆盖（exe 版从内嵌资源释放） */
+const SEED_FILE = process.env.PROCURE_SEED || path.join(DATA_DIR, 'seed.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const db = new DatabaseSync(DB_FILE);
@@ -163,8 +168,8 @@ const J = (v, d) => { try { return v ? JSON.parse(v) : d; } catch (_) { return d
 function seedIfEmpty() {
   const n = get('SELECT COUNT(*) AS c FROM sys_user').c;
   if (n > 0) return false;
-  const seedFile = path.join(DATA_DIR, 'seed.json');
-  if (!fs.existsSync(seedFile)) throw new Error('缺少种子文件 server/data/seed.json');
+  const seedFile = SEED_FILE;
+  if (!fs.existsSync(seedFile)) throw new Error('缺少种子文件：' + seedFile);
   const s = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
   const ts = now();
 

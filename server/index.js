@@ -10,7 +10,8 @@ const R = require('./rules');
 
 const PORT = Number(process.env.PORT || 8888);
 const HOST = process.env.HOST || '0.0.0.0';
-const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const PUBLIC_DIR = process.env.PROCURE_PUBLIC || path.join(__dirname, '..', 'public');
+const APP_VERSION = process.env.PROCURE_VERSION || '20261208';
 const SESSION_HOURS = 12;
 
 D.createTables();
@@ -168,7 +169,9 @@ function match(pattern, pathname) {
 }
 
 /* 健康检查 */
-route('GET', '/api/health', (req, res) => ok(res, { status: 'up', db: path.basename(D.DB_FILE), time: D.now() }), { public: true });
+route('GET', '/api/health', (req, res) => ok(res, {
+  status: 'up', version: APP_VERSION, db: path.basename(D.DB_FILE), time: D.now()
+}), { public: true });
 
 /* 登录 */
 route('POST', '/api/auth/login', async (req, res) => {
@@ -954,17 +957,66 @@ const server = http.createServer(async (req, res) => {
   fail(res, 404, 40401, '接口不存在：' + req.method + ' ' + pathname);
 });
 
-server.listen(PORT, HOST, () => {
+function lanIps() {
   const nets = require('os').networkInterfaces();
   const ips = [];
   Object.keys(nets).forEach((k) => (nets[k] || []).forEach((n) => {
     if (n.family === 'IPv4' && !n.internal) ips.push(n.address);
   }));
+  // 优先展示真实局域网地址（192.168 / 10. / 172.16-31），虚拟网卡地址后置
+  return ips.sort((a, b) => {
+    const rank = (ip) => (/^192\.168\./.test(ip) ? 0 : /^10\./.test(ip) ? 1
+      : /^172\.(1[6-9]|2\d|3[01])\./.test(ip) ? 2 : 3);
+    return rank(a) - rank(b);
+  });
+}
+
+function banner(port) {
+  const ips = lanIps();
   console.log('======================================================');
-  console.log(' 采购录入管理系统 已启动');
-  console.log(' 本机访问：   http://localhost:' + PORT);
-  ips.forEach((ip) => console.log(' 局域网访问： http://' + ip + ':' + PORT));
+  console.log(' 采购录入管理系统  v' + APP_VERSION);
+  console.log(' 本机访问：   http://localhost:' + port);
+  ips.forEach((ip) => console.log(' 局域网访问： http://' + ip + ':' + port));
   console.log(' 数据库文件： ' + D.DB_FILE + (seeded ? '（已导入初始数据）' : ''));
   console.log(' 默认管理员： admin / admin');
   console.log('======================================================');
-});
+  console.log(' 服务运行中，关闭此窗口即停止服务。');
+}
+
+/* 端口被占用时自动顺延，避免用户重复双击启动时直接失败 */
+function listen(port, attemptsLeft) {
+  let settled = false;
+  const onError = (err) => {
+    if (settled) return;
+    settled = true;
+    server.removeListener('listening', onOk);
+    if (err && err.code === 'EADDRINUSE' && attemptsLeft > 0) {
+      console.log(' 端口 ' + port + ' 已被占用，改用 ' + (port + 1) + ' …');
+      setTimeout(() => listen(port + 1, attemptsLeft - 1), 30);
+      return;
+    }
+    console.error(' 启动失败：' + (err && err.message));
+    process.exitCode = 1;
+  };
+  const onOk = () => {
+    if (settled) return;
+    settled = true;
+    server.removeListener('error', onError);
+    banner(port);
+    if (process.env.PROCURE_OPEN === '1') openBrowser('http://localhost:' + port);
+  };
+  server.once('error', onError);
+  server.once('listening', onOk);
+  server.listen(port, HOST);
+}
+
+function openBrowser(url) {
+  try {
+    const { spawn } = require('child_process');
+    if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore' }).unref();
+    else if (process.platform === 'darwin') spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
+    else spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+  } catch (e) { /* 打不开浏览器不影响服务 */ }
+}
+
+listen(PORT, 12);

@@ -9,6 +9,9 @@ const http = require('http');
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const OUT = process.argv[2] || path.join(__dirname, '..', '..', '.tmp_shot', 'page.png');
 const PAGE = process.argv[3] || 'dashboard';
+/* 可选：第 4 个参数指定登录账号，默认 admin；第 5 个参数指定进入的页面（用于录入页截图） */
+const USER = process.argv[4] || 'admin';
+const EDITOR = process.argv[5] || '';
 const BASE = 'http://192.168.101.103:8888';
 const PORT = 9333;
 
@@ -34,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const login = await fetch(BASE + '/api/auth/login', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'admin', password: 'admin' })
+    body: JSON.stringify({ username: USER, password: USER === 'admin' ? 'admin' : '123456' })
   }).then((r) => r.json());
   if (login.code !== 0) throw new Error('登录失败：' + login.message);
   const token = login.data.token;
@@ -72,6 +75,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(2000);
   await send('Runtime.evaluate', { expression: `if(window.navigate) navigate('${PAGE}');` });
   await sleep(1800);
+  if (EDITOR) {
+    await send('Runtime.evaluate', { expression: `if(window.openEditor) openEditor(null);` });
+    await sleep(2200);
+  }
   const shot = await send('Page.captureScreenshot', { format: 'png' });
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, Buffer.from(shot.data, 'base64'));

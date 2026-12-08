@@ -1,7 +1,20 @@
 # 依赖与临时文件
 node_modules/
 .tmp_shot/
+.tmp_sea/
+.tmp_zip/
+.tmp_test/
+.tmp_install/
+.tmp_i2/
+.tmp_i3/
 *.log
+
+# 构建工具缓存（postject，构建 exe 时由 npm 安装）
+.tmp_exe/
+
+# 构建产物（由 CI / 本地 build 脚本生成，通过 Release 分发）
+dist/*.exe
+dist/*.zip
 
 # SQLite 运行时文件（数据库不纳入版本库，首次启动自动建库并导入 server/data/seed.json）
 server/data/*.db
