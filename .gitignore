@@ -1,0 +1,9 @@
+# 依赖与临时文件
+node_modules/
+.tmp_shot/
+*.log
+
+# SQLite 运行时文件（数据库不纳入版本库，首次启动自动建库并导入 server/data/seed.json）
+server/data/*.db
+server/data/*.db-shm
+server/data/*.db-wal
